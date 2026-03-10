@@ -1,0 +1,38 @@
+# Model files (too large for GitHub)
+models/*.pth
+models/*.pt
+
+# Dataset images and annotations (too large)
+dataset/train/
+dataset/val/
+dataset/test/
+dataset/images/
+dataset/images_flat/
+dataset/annotations/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+
+# Outputs
+outputs/training_history.json
+outputs/training_curves.png
+
+# Screenshots
+screenshots/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Virtual environments
+venv/
+env/
+.env

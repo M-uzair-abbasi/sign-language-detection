@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Language Detection - ASL Alphabet</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #16213e, #0f3460);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 3px solid #e94560;
+        }
+        .header h1 { font-size: 1.8em; color: #e94560; }
+        .header p { color: #aaa; margin-top: 5px; }
+
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #0f3460;
+        }
+        .panel h2 {
+            color: #e94560;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            border-bottom: 1px solid #0f3460;
+            padding-bottom: 8px;
+        }
+
+        /* Camera Section */
+        .camera-container {
+            position: relative;
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #000;
+        }
+        #videoElement, #resultImage {
+            width: 100%;
+            border-radius: 8px;
+            display: block;
+        }
+        #resultImage { display: none; }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-primary { background: #e94560; color: white; }
+        .btn-primary:hover { background: #c73550; }
+        .btn-secondary { background: #0f3460; color: white; }
+        .btn-secondary:hover { background: #1a4a8a; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-danger:hover { background: #b02a37; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-success:hover { background: #1e7e34; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Detection Result */
+        .detection-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: #0f3460;
+            border-radius: 8px;
+        }
+        .detection-info .letter {
+            font-size: 3em;
+            font-weight: bold;
+            color: #e94560;
+            text-align: center;
+        }
+        .detection-info .confidence {
+            text-align: center;
+            color: #aaa;
+            margin-top: 5px;
+        }
+        .detection-list {
+            margin-top: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .detection-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 10px;
+            margin: 3px 0;
+            background: #16213e;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+
+        /* Word Builder */
+        .word-section { grid-column: 1 / -1; }
+        .word-display {
+            background: #0f3460;
+            padding: 20px;
+            border-radius: 8px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .word-display .char {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #e94560;
+            padding: 5px 10px;
+            background: #16213e;
+            border-radius: 5px;
+            border: 1px solid #e94560;
+            min-width: 50px;
+            text-align: center;
+        }
+        .word-display .space {
+            width: 30px;
+        }
+        .word-text {
+            font-size: 1.5em;
+            color: #aaa;
+            margin-top: 10px;
+            text-align: center;
+            word-break: break-all;
+        }
+        .word-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* Upload Section */
+        .upload-area {
+            border: 2px dashed #0f3460;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover { border-color: #e94560; background: rgba(233, 69, 96, 0.05); }
+        .upload-area input { display: none; }
+
+        /* Status */
+        .status {
+            padding: 8px 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-size: 0.85em;
+        }
+        .status-active { background: rgba(40, 167, 69, 0.2); color: #28a745; }
+        .status-inactive { background: rgba(220, 53, 69, 0.2); color: #dc3545; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+            .word-section { grid-column: 1; }
+        }
+
+        .hidden { display: none; }
+
+        /* Loading spinner */
+        .spinner {
+            border: 3px solid #0f3460;
+            border-top: 3px solid #e94560;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 10px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Sign Language Detection</h1>
+        <p>Real-time ASL Alphabet Detection using Faster R-CNN</p>
+    </div>
+
+    <div class="container">
+        <!-- Camera Panel -->
+        <div class="panel">
+            <h2>Camera Feed</h2>
+            <div class="camera-container">
+                <video id="videoElement" autoplay playsinline></video>
+                <img id="resultImage" alt="Detection Result">
+                <canvas id="canvas" style="display:none;"></canvas>
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" id="startCamera" onclick="startCamera()">Start Camera</button>
+                <button class="btn btn-danger" id="stopCamera" onclick="stopCamera()" disabled>Stop Camera</button>
+                <button class="btn btn-success" id="toggleDetection" onclick="toggleDetection()" disabled>Start Detection</button>
+            </div>
+            <div id="cameraStatus" class="status status-inactive">Camera: Inactive</div>
+
+            <!-- Upload alternative -->
+            <div style="margin-top: 15px;">
+                <h2>Or Upload Image</h2>
+                <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <input type="file" id="fileInput" accept="image/*" onchange="uploadImage(event)">
+                    <p>Click to upload an image</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detection Results Panel -->
+        <div class="panel">
+            <h2>Detection Results</h2>
+            <div class="detection-info">
+                <div class="letter" id="predictedLetter">-</div>
+                <div class="confidence" id="confidenceScore">Confidence: -</div>
+            </div>
+            <div class="detection-list" id="detectionList">
+                <p style="text-align:center; color:#666;">No detections yet</p>
+            </div>
+            <div id="detectionStatus" class="status status-inactive">Detection: Inactive</div>
+
+            <!-- Annotated result display -->
+            <div style="margin-top: 15px;">
+                <h2>Annotated Output</h2>
+                <img id="annotatedOutput" style="width:100%; border-radius:8px; display:none;" alt="Annotated">
+            </div>
+        </div>
+
+        <!-- Word Builder Section -->
+        <div class="panel word-section">
+            <h2>Word Builder</h2>
+            <p style="color:#aaa; margin-bottom:10px;">Build words from detected sign language letters. Click "Add Letter" to append the currently detected letter.</p>
+            <div class="word-display" id="wordDisplay">
+                <span style="color:#666;">Start detecting to build words...</span>
+            </div>
+            <div class="word-text" id="wordText"></div>
+            <div class="word-controls">
+                <button class="btn btn-primary" onclick="addLetter()">Add Letter</button>
+                <button class="btn btn-secondary" onclick="addSpace()">Add Space</button>
+                <button class="btn btn-secondary" onclick="undoLetter()">Undo</button>
+                <button class="btn btn-danger" onclick="clearWord()">Clear</button>
+                <button class="btn btn-success" onclick="copyWord()">Copy Word</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let videoStream = null;
+        let detecting = false;
+        let detectionInterval = null;
+        let currentLetter = null;
+        let wordLetters = [];
+
+        // Camera functions
+        async function startCamera() {
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480, facingMode: 'user' }
+                });
+                const video = document.getElementById('videoElement');
+                video.srcObject = videoStream;
+                video.style.display = 'block';
+                document.getElementById('resultImage').style.display = 'none';
+
+                document.getElementById('startCamera').disabled = true;
+                document.getElementById('stopCamera').disabled = false;
+                document.getElementById('toggleDetection').disabled = false;
+                document.getElementById('cameraStatus').className = 'status status-active';
+                document.getElementById('cameraStatus').textContent = 'Camera: Active';
+            } catch (err) {
+                alert('Could not access camera: ' + err.message);
+            }
+        }
+
+        function stopCamera() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            if (detecting) toggleDetection();
+
+            document.getElementById('videoElement').srcObject = null;
+            document.getElementById('startCamera').disabled = false;
+            document.getElementById('stopCamera').disabled = true;
+            document.getElementById('toggleDetection').disabled = true;
+            document.getElementById('cameraStatus').className = 'status status-inactive';
+            document.getElementById('cameraStatus').textContent = 'Camera: Inactive';
+        }
+
+        function toggleDetection() {
+            detecting = !detecting;
+            const btn = document.getElementById('toggleDetection');
+
+            if (detecting) {
+                btn.textContent = 'Stop Detection';
+                btn.className = 'btn btn-danger';
+                document.getElementById('detectionStatus').className = 'status status-active';
+                document.getElementById('detectionStatus').textContent = 'Detection: Active';
+                // Use sequential requests instead of setInterval to avoid piling up
+                captureLoop();
+            } else {
+                btn.textContent = 'Start Detection';
+                btn.className = 'btn btn-success';
+                document.getElementById('detectionStatus').className = 'status status-inactive';
+                document.getElementById('detectionStatus').textContent = 'Detection: Inactive';
+            }
+        }
+
+        let isProcessing = false;
+
+        async function captureLoop() {
+            if (!detecting || isProcessing) return;
+            isProcessing = true;
+
+            const video = document.getElementById('videoElement');
+            const canvas = document.getElementById('canvas');
+
+            // Use smaller capture size for faster inference
+            canvas.width = 320;
+            canvas.height = 240;
+            canvas.getContext('2d').drawImage(video, 0, 0, 320, 240);
+
+            const imageData = canvas.toDataURL('image/jpeg', 0.6);
+
+            try {
+                document.getElementById('detectionStatus').textContent = 'Detection: Processing...';
+                const response = await fetch('/predict_frame', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: imageData })
+                });
+
+                const result = await response.json();
+                updateResults(result);
+                document.getElementById('detectionStatus').textContent = 'Detection: Active';
+            } catch (err) {
+                console.error('Prediction error:', err);
+            }
+
+            isProcessing = false;
+            // Wait a small delay then request next frame (no overlap)
+            if (detecting) {
+                setTimeout(captureLoop, 200);
+            }
+        }
+
+        // Upload function
+        async function uploadImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                updateResults(result);
+
+                // Show annotated image
+                if (result.annotated_image) {
+                    const resultImg = document.getElementById('resultImage');
+                    resultImg.src = result.annotated_image;
+                    resultImg.style.display = 'block';
+                    document.getElementById('videoElement').style.display = 'none';
+                }
+            } catch (err) {
+                console.error('Upload error:', err);
+                alert('Error processing image');
+            }
+        }
+
+        // Update UI with results
+        function updateResults(result) {
+            // Update predicted letter
+            const letterEl = document.getElementById('predictedLetter');
+            const confEl = document.getElementById('confidenceScore');
+
+            if (result.predicted_letter) {
+                currentLetter = result.predicted_letter;
+                letterEl.textContent = result.predicted_letter;
+                confEl.textContent = `Confidence: ${(result.confidence * 100).toFixed(1)}%`;
+            } else {
+                currentLetter = null;
+                letterEl.textContent = '-';
+                confEl.textContent = 'No detection';
+            }
+
+            // Update detection list
+            const listEl = document.getElementById('detectionList');
+            if (result.detections && result.detections.length > 0) {
+                listEl.innerHTML = result.detections.map(d =>
+                    `<div class="detection-item">
+                        <span>${d.label}</span>
+                        <span>${(d.score * 100).toFixed(1)}%</span>
+                    </div>`
+                ).join('');
+            } else {
+                listEl.innerHTML = '<p style="text-align:center; color:#666;">No detections</p>';
+            }
+
+            // Update annotated output
+            if (result.annotated_image) {
+                const annotated = document.getElementById('annotatedOutput');
+                annotated.src = result.annotated_image;
+                annotated.style.display = 'block';
+            }
+        }
+
+        // Word builder functions
+        function addLetter() {
+            if (currentLetter) {
+                wordLetters.push(currentLetter);
+                updateWordDisplay();
+            }
+        }
+
+        function addSpace() {
+            wordLetters.push(' ');
+            updateWordDisplay();
+        }
+
+        function undoLetter() {
+            wordLetters.pop();
+            updateWordDisplay();
+        }
+
+        function clearWord() {
+            wordLetters = [];
+            updateWordDisplay();
+        }
+
+        function copyWord() {
+            const word = wordLetters.join('');
+            navigator.clipboard.writeText(word).then(() => {
+                alert('Copied: ' + word);
+            });
+        }
+
+        function updateWordDisplay() {
+            const display = document.getElementById('wordDisplay');
+            const textEl = document.getElementById('wordText');
+
+            if (wordLetters.length === 0) {
+                display.innerHTML = '<span style="color:#666;">Start detecting to build words...</span>';
+                textEl.textContent = '';
+                return;
+            }
+
+            display.innerHTML = wordLetters.map(l =>
+                l === ' '
+                    ? '<div class="space"></div>'
+                    : `<div class="char">${l}</div>`
+            ).join('');
+
+            textEl.textContent = 'Word: ' + wordLetters.join('');
+        }
+    </script>
+</body>
+</html>
